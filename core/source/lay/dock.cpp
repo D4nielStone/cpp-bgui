@@ -23,12 +23,6 @@ namespace bgui {
         context_menu menu;
         dock_options() : button("", .3f, nullptr), menu(*this, *this) {
             get_label().set_enable(false);
-            for (auto& dot : m_dots) {
-                dot = &add<element, layer::overlay>();
-                dot->add_class("dock-overflow-dot");
-                dot->receives_input(false);
-                dot->set_flex(false);
-            }
         }
         void on_released() override {
             element::on_released();
@@ -39,15 +33,21 @@ namespace bgui {
                     static_cast<int>(200 * get_global_scale()), processed_y() + processed_height());
             });
         }
-        void arrange() override {
-            button::arrange();
-            const int diameter = std::max(2, static_cast<int>(std::lround(3 * get_global_scale())));
-            const int gap = std::max(2, static_cast<int>(std::lround(3 * get_global_scale())));
-            const int x = processed_x() + (processed_width() - 3 * diameter - 2 * gap) / 2;
-            const int y = processed_y() + (processed_height() - diameter) / 2;
-            for (std::size_t i = 0; i < m_dots.size(); ++i)
-                m_dots[i]->set_final_rect(x + static_cast<int>(i) * (diameter + gap), y,
-                    diameter, diameter);
+        void get_requires(draw_data* data) override {
+            button::get_requires(data);
+            if (!computed_style.visual.visible || processed_width() < 8 || processed_height() < 4) return;
+            const float scale = std::min({get_global_scale(), processed_width() / 16.f,
+                processed_height() / 5.f});
+            const float x = processed_x() + processed_width() * .5f;
+            const float y = processed_y() + processed_height() * .5f;
+            auto& draw = data->m_draw_list;
+            const auto saved = draw.get_color();
+            const auto background = computed_style.visual.background;
+            const float luminance = .2126f * background.x + .7152f * background.y + .0722f * background.z;
+            draw.set_color(luminance > .55f ? color{.22f, .24f, .28f, 1.f} : color{.86f, .86f, .86f, 1.f});
+            for (const int offset : {-1, 0, 1})
+                draw.add_circle_filled({x + offset * 5.f * scale, y}, 1.5f * scale, 12);
+            draw.set_color(saved);
         }
         void on_update() override {
             button::on_update();
@@ -57,7 +57,6 @@ namespace bgui {
                 menu.close();
         }
     private:
-        std::array<element*, 3> m_dots{};
         std::shared_ptr<const bool> m_alive = std::make_shared<const bool>(true);
     };
 
@@ -804,6 +803,36 @@ namespace bgui {
         mark_layout_dirty();
     }
 
+    window* dock::focused_window() {
+        sync_windows();
+        for (auto* element = get_keyboard_focus(); element && element != this; element = element->get_parent())
+            if (auto* value = dynamic_cast<window*>(element);
+                value && value->get_parent() == this && value->is_enabled()) return value;
+        return m_focused_window && m_focused_window->is_enabled() ? m_focused_window : nullptr;
+    }
+
+    bool dock::cycle_tab(bool backwards) {
+        const auto* focused = focused_window();
+        const auto eligible = [focused](const tab_group& group) {
+            return group.windows.size() > 1 && group.active == focused;
+        };
+        auto group = std::find_if(m_tab_groups.begin(), m_tab_groups.end(), eligible);
+        if (!focused) {
+            const auto& center = get_panel(dock_area::center).windows;
+            group = std::find_if(m_tab_groups.begin(), m_tab_groups.end(), [&center](const tab_group& candidate) {
+                return !candidate.collapsed && candidate.windows.size() > 1 &&
+                    std::find(center.begin(), center.end(), candidate.anchor) != center.end();
+            });
+        }
+        if (group == m_tab_groups.end()) return false;
+        const auto active = std::find(group->windows.begin(), group->windows.end(), group->active);
+        const auto index = static_cast<std::size_t>(active - group->windows.begin());
+        const auto size = group->windows.size();
+        clear_keyboard_focus();
+        focus_window(group->windows[(index + (backwards ? size - 1 : 1)) % size]);
+        return true;
+    }
+
     dock::configuration dock::get_configuration() {
         sync_windows();
         configuration result;
@@ -1253,6 +1282,14 @@ namespace bgui {
 
     void dock::on_update() {
         sync_windows();
+        if (bgui::get_pressed(input_key::mouse_left)) {
+            for (auto* element = get_mouse_target(); element && element != this; element = element->get_parent()) {
+                if (auto* value = dynamic_cast<window*>(element); value && value->get_parent() == this) {
+                    if (m_focused_window != value) focus_window(value);
+                    break;
+                }
+            }
+        }
         for (auto& group : m_tab_groups) {
             for (std::size_t index = 0; index < group.windows.size(); ++index) {
                 auto* tab = group.tabs[index];

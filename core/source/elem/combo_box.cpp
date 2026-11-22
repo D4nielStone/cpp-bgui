@@ -4,6 +4,7 @@
 #include "os/os.hpp"
 
 #include <stdexcept>
+#include <algorithm>
 
 bgui::combo_box::combo_box(
     const std::vector<std::string>& options,
@@ -56,6 +57,7 @@ void bgui::combo_box::ensure_options_menu() {
         bgui::mode::wrap_content
     );
     m_options_menu->set_flex(false);
+    m_options_menu->set_scrollable(true);
     m_options_menu->set_enable(false);
 
     for (std::size_t index = 0; index < m_options.size(); ++index) {
@@ -132,9 +134,8 @@ void bgui::combo_box::on_mouse_hover() {
 
 void bgui::combo_box::on_update() {
     linear::on_update();
-    ensure_options_menu();
-
-    if (m_options_menu->is_enabled()) {
+    if (!m_options_menu || !m_options_menu->is_enabled()) return;
+    {
         if (const auto mouse = bgui::get_mouse_press_position()) {
             const bool inside_combo =
                 mouse->x >= processed_x() &&
@@ -151,16 +152,18 @@ void bgui::combo_box::on_update() {
         }
     }
 
-    m_options_menu->calc_content_size(layer::base);
-    m_options_menu->process_required_size(processed_size());
-    m_options_menu->style.layout.require_width(
-        bgui::mode::pixel,
-        static_cast<float>(processed_width()) / bgui::get_global_scale()
-    );
+    const auto viewport = bgui::get_context_size();
+    const int top = std::clamp(processed_y(),0,viewport.y);
+    const int bottom = std::clamp(processed_y()+processed_height(),0,viewport.y);
+    const float scale = bgui::get_global_scale();
+    m_options_menu->calculate_content_sizes();
+    const bool above = m_options_menu->get_content_size().y > viewport.y-bottom && top > viewport.y-bottom;
+    const int available = std::max(1,above ? top : viewport.y-bottom);
+    m_options_menu->style.layout.limit_max = vec2i{INT_MAX,std::max(1,int(available/scale))};
+    m_options_menu->style.layout.require_width(bgui::mode::pixel,processed_width()/scale);
     m_options_menu->mark_style_dirty();
     m_options_menu->compute_style();
-    m_options_menu->set_position(
-        processed_x(),
-        processed_y() + processed_height()
-    );
+    m_options_menu->process_required_size(viewport);
+    m_options_menu->set_position(std::clamp(processed_x(),0,std::max(0,viewport.x-processed_width())),
+        above ? std::max(0,top-m_options_menu->processed_height()) : bottom);
 }

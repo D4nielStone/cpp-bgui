@@ -1561,3 +1561,24 @@ TEST(DockTest, FloatingSizeSurvivesDockingAndDockResize) {
     for (int i = 0; i < 4; ++i) bgui::on_update();
     EXPECT_EQ(value.processed_size(), original);
 }
+
+TEST(DockTest, CyclesTabsInFocusedGroupAndClearsFocusOnRemoval) {
+    bgui::scoped_interface interface;
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    auto& scene = dock.add_window("Scene");
+    auto& game = dock.add_window("Game");
+    auto& inspector = dock.add_window("Inspector", bgui::dock_area::right);
+    dock.merge_window_as_tab(scene, game);
+    update_dock(dock);
+    dock.focus_window(&scene);
+    EXPECT_TRUE(dock.cycle_tab());
+    EXPECT_EQ(dock.focused_window(), &game);
+    EXPECT_TRUE(game.is_enabled());
+    EXPECT_FALSE(scene.is_enabled());
+    EXPECT_TRUE(dock.cycle_tab(true));
+    EXPECT_EQ(dock.focused_window(), &scene);
+    ASSERT_TRUE(dock.remove_window(&scene));
+    EXPECT_EQ(dock.focused_window(), &game);
+    EXPECT_FALSE(dock.cycle_tab());
+    EXPECT_TRUE(inspector.is_enabled());
+}

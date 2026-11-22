@@ -116,3 +116,20 @@ TEST(ComboBoxTest, RemovesModalWithOnePopupAndPreservesFollowingOverlay) {
     ASSERT_EQ(root.get_elements().at(bgui::layer::overlay).size(), 1u);
     EXPECT_EQ(root.get_elements().at(bgui::layer::overlay).front().get(), &following);
 }
+
+TEST(ComboBoxTest, LongFontMenuStaysWithinViewportAtBottomEdge) {
+    bgui::scoped_interface interface;
+    bgui::get_context().m_size={420,240};
+    auto& root=bgui::get_layout();
+    auto& control=root.add<bgui::combo_box>(std::vector<std::string>(70,"Font"));
+    control.set_flex(false);
+    control.style.layout.require_size(120,26);
+    control.set_position(80,205);
+    control.on_clicked();
+    for(int i=0;i<3;++i) bgui::on_update();
+    auto& menu=*root.get_elements().at(bgui::layer::overlay).back();
+    EXPECT_TRUE(menu.is_enabled());
+    EXPECT_GE(menu.processed_y(),0);
+    EXPECT_LE(menu.processed_y()+menu.processed_height(),240);
+    EXPECT_GT(menu.processed_height(),20);
+}

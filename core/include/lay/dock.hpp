@@ -63,6 +63,8 @@ namespace bgui {
         window& add_window(const std::string& title, dock_area area = dock_area::center, float scale = 1.0f);
         bool remove_window(window* value);
         void focus_window(window* value);
+        window* focused_window();
+        bool cycle_tab(bool backwards = false);
         void merge_window_as_tab(window& anchor, window& added);
         configuration get_configuration();
         void apply_configuration(const configuration& value);
