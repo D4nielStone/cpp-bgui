@@ -111,6 +111,7 @@ void layout::get_requires(bgui::draw_data* data) {
             const auto old_draw_clip = data->m_draw_list.get_clip_rect();
             const bool had_draw_clip = data->m_draw_list.has_clip_rect();
             data->m_draw_list.set_clip_rect(clip);
+            elem->get_shadow_requires(data, false);
             elem->get_cached_requires(data);
             if (had_draw_clip)
                 data->m_draw_list.set_clip_rect(old_draw_clip);
@@ -120,6 +121,19 @@ void layout::get_requires(bgui::draw_data* data) {
             if(data->m_quad_requires.empty()) continue;
         }
     }
+    // Explicitly elevated children cast onto later siblings without covering their own content.
+    const auto children_clip = data->m_clip_rect;
+    const auto old_draw_clip = data->m_draw_list.get_clip_rect();
+    const bool had_draw_clip = data->m_draw_list.has_clip_rect();
+    data->m_draw_list.set_clip_rect(children_clip);
+    for (auto& [lay, elems] : m_elements)
+        for (auto& elem : elems)
+            if (elem && elem->is_enabled())
+                elem->get_shadow_requires(data, true);
+    if (had_draw_clip)
+        data->m_draw_list.set_clip_rect(old_draw_clip);
+    else
+        data->m_draw_list.clear_clip_rect();
     data->m_clip_rect = inherited_clip;
 };
 

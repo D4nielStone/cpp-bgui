@@ -394,6 +394,33 @@ TEST(InputAreaTest, TextDrawCallsAreClippedToInputBoxRect) {
     }
 }
 
+TEST(InputAreaTest, DelimiterColorsRequireAnExplicitCodeMode) {
+    bgui::scoped_interface interface;
+    ensure_test_font();
+    bgui::text label("([{x}])", 1.f);
+    label.compute_style();
+    label.set_final_rect(0, 0, 300, 100);
+
+    auto count_overrides = [&] {
+        bgui::draw_data data;
+        data.m_clip_rect = {0, 0, 300, 100};
+        label.get_requires(&data);
+        EXPECT_EQ(data.m_quad_requires.size(), 7U);
+        size_t count = 0;
+        while (!data.m_quad_requires.empty()) {
+            count += data.m_quad_requires.front().m_text_color_override.has_value();
+            data.m_quad_requires.pop();
+        }
+        return count;
+    };
+
+    EXPECT_EQ(count_overrides(), 0U);
+    label.set_delimiter_highlight_enabled(true);
+    EXPECT_EQ(count_overrides(), 6U);
+    label.set_delimiter_highlight_enabled(false);
+    EXPECT_EQ(count_overrides(), 0U);
+}
+
 TEST(InputAreaTest, LoadsOrderedRegexHighlightRulesFromJsonAsset) {
     const auto rules = bgui::load_syntax_highlight_config("lua_highlight.json");
 

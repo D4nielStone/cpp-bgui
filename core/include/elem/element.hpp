@@ -40,6 +40,7 @@ namespace bgui {
         vec4 m_render_cache_output_color{1.f, 1.f, 1.f, 1.f};
         std::vector<draw_require> m_cached_draw_requires;
         std::vector<draw_vertex> m_cached_draw_vertices;
+        void mark_render_dirty_subtree();
     protected:
         // Boolean that false means that the element is disabled.
         bool m_enabled {true};
@@ -357,6 +358,7 @@ namespace bgui {
          * @param calls A pointer to the structure where draw data is collected.
          */
         virtual void get_requires(draw_data* calls);
+        virtual void get_shadow_requires(draw_data* calls, bool above_siblings);
         // Reuses cached draw data until rendering inputs, geometry, or clipping change.
         void get_cached_requires(draw_data* calls);
     };

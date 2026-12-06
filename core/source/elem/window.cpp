@@ -83,7 +83,13 @@ bgui::window::window(const char* title, float font_scale, bool floating)
     m_maximize_button->add_class("window-maximize-button");
 
     initialize_context();
+    style.visual.shadow = box_shadow{{0.f, 4.f}, 12.f, 0.f, {0.f, 0.f, 0.f, .32f}};
     set_floating(floating);
+}
+
+void bgui::window::get_shadow_requires(draw_data* calls, const bool above_siblings) {
+    if (is_floating())
+        element::get_shadow_requires(calls, above_siblings);
 }
 
 void bgui::window::initialize_context() {
@@ -236,6 +242,15 @@ void bgui::window::minimize() {
     set_floating_rect({rect.x, rect.y, rect.z, header_height});
 }
 
+bgui::vec4i bgui::window::floating_restore_rect() const {
+    if (m_minimized || m_maximized) {
+        const auto& rect = m_minimized ? m_minimized_rect : m_restore_rect;
+        if (rect.z > 0 && rect.w > 0)
+            return rect;
+    }
+    return processed_rect();
+}
+
 void bgui::window::maximize() {
     if (!m_floating || !get_parent())
         return;
@@ -262,6 +277,17 @@ void bgui::window::maximize() {
     m_restore_rect = current_rect;
     m_maximized = true;
     set_floating_rect(parent_rect);
+}
+
+void bgui::window::restore() {
+    if (m_minimized) {
+        m_minimized = false;
+        m_context->set_enable(true);
+        set_floating_rect(m_minimized_rect);
+    } else if (m_maximized) {
+        m_maximized = false;
+        set_floating_rect(m_restore_rect);
+    }
 }
 
 void bgui::window::set_floating(bool floating) {

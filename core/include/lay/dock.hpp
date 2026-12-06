@@ -118,7 +118,7 @@ namespace bgui {
         float m_bottom_ratio{0.24f};
         int m_inner_width{0};
         int m_inner_height{0};
-        int m_splitter_size{6};
+        int m_splitter_size{4};
 
         panel& get_panel(dock_area area);
         const panel& get_panel(dock_area area) const;

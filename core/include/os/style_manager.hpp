@@ -25,6 +25,8 @@ namespace bgui {
 
         apply_optional(out.border_radius, in.border_radius);
         apply_optional(out.border_size, in.border_size);
+        if (inherit_visible && in.shadow)
+            out.shadow = in.shadow;
         apply_optional(out.font, in.font);
         if (inherit_visible)
             apply_optional(out.visible, in.visible);
@@ -38,6 +40,7 @@ namespace bgui {
         out.text.merge(in.text);
         merge_optional(out.border_radius, in.border_radius);
         merge_optional(out.border_size, in.border_size);
+        merge_optional(out.shadow, in.shadow);
         merge_optional(out.font, in.font);
         merge_optional(out.visible, in.visible);
     }

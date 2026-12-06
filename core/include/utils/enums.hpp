@@ -27,7 +27,7 @@ namespace bgui {
         ,left_control, right_control, left_alt, right_alt
         ,delete_key, f5, keypad_enter, space
         ,equal, minus, zero, keypad_add, keypad_subtract, keypad_zero
-        ,f3
+        ,f3, f11
         ,page_up, page_down, keypad_one, keypad_two, keypad_three, keypad_four
         ,keypad_five, keypad_six, keypad_seven, keypad_eight, keypad_nine, keypad_decimal
     };

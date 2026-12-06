@@ -72,6 +72,7 @@ namespace bgui {
         linear& get_context() { return *m_context; }
 
         void on_update() override;
+        void get_shadow_requires(draw_data* calls, bool above_siblings) override;
         void set_icon(const std::string& path);
         void use_highlight_config(const std::string& path);
         void set_title(const std::string& title) { m_title->set_buffer(title); }
@@ -81,8 +82,10 @@ namespace bgui {
         bool is_dragging() const { return m_dragging; }
         bool is_minimized() const { return m_minimized; }
         bool is_maximized() const { return m_maximized; }
+        vec4i floating_restore_rect() const;
         void minimize();
         void maximize();
+        void restore();
         void set_floating(bool floating);
         void set_tabbed(bool tabbed);
     };

@@ -110,6 +110,9 @@ namespace bgui {
         }
         bool is_wrap_enabled() const { return m_text->is_wrap_enabled(); }
         void set_line_numbers_enabled(bool enabled) { m_text->set_line_numbers_enabled(enabled); }
+        void set_delimiter_highlight_enabled(bool enabled) {
+            m_text->set_delimiter_highlight_enabled(enabled);
+        }
         void set_editor_guides_enabled(bool enabled) {
             m_text->set_editor_guides_enabled(enabled);
         }

@@ -26,6 +26,7 @@ namespace bgui {
         size_t m_selection_end = 0;
         bool m_wrap_enabled = true;
         std::optional<float> m_wrap_width;
+        bool m_delimiter_highlight_enabled = false;
         bool m_editor_guides_enabled = false;
         bool m_line_numbers_enabled = false;
         struct text_chunk { size_t codepoint; size_t byte; size_t line; };
@@ -69,6 +70,7 @@ namespace bgui {
             m_metrics_valid = false;
             mark_layout_dirty();
         }
+        void set_delimiter_highlight_enabled(bool enabled);
         void set_editor_guides_enabled(bool enabled);
         void set_line_numbers_enabled(bool enabled) {
             if (m_line_numbers_enabled == enabled) return;

@@ -217,6 +217,14 @@ void bgui::text::set_highlight_rules(
     mark_render_dirty();
 }
 
+void bgui::text::set_delimiter_highlight_enabled(bool enabled) {
+    if (m_delimiter_highlight_enabled == enabled)
+        return;
+    m_delimiter_highlight_enabled = enabled;
+    update_highlight_colors();
+    mark_render_dirty();
+}
+
 void bgui::text::set_editor_guides_enabled(bool enabled) {
     if (m_editor_guides_enabled == enabled)
         return;
@@ -372,6 +380,9 @@ void bgui::text::update_highlight_colors() {
             }
         }
     }
+
+    if (!m_delimiter_highlight_enabled && !m_editor_guides_enabled)
+        return;
 
     static const std::array<bgui::vec4, 3> brace_colors{{
         {1.f, 0.843f, 0.f, 1.f},

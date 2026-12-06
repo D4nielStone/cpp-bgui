@@ -81,12 +81,23 @@ namespace bgui {
         }
     };
 
+    struct box_shadow {
+        vec2 offset{0.f, 4.f};
+        float blur{12.f};
+        float spread{0.f};
+        color tint{0.f, 0.f, 0.f, .24f};
+        bool above_siblings{false};
+
+        bool operator==(const box_shadow&) const = default;
+    };
+
     struct visual_style {
         state_color background;
         state_color border;
         state_color text;
 
         std::optional<float> border_radius, border_size;
+        std::optional<box_shadow> shadow;
         std::optional<std::string> font;
         std::optional<bool> visible;
     };
@@ -116,6 +127,7 @@ namespace bgui {
 
         std::string font = "default";
         float border_radius {2.f}, border_size{2.f};
+        std::optional<box_shadow> shadow;
         bool visible {true};
     };
 

@@ -853,7 +853,7 @@ namespace bgui {
                 if (window_index < panel.weights.size())
                     entry.weight = panel.weights[window_index];
                 entry.floating = value->is_floating();
-                entry.rect = value->processed_rect();
+                entry.rect = value->floating_restore_rect();
                 result.windows.push_back(std::move(entry));
             }
         }
@@ -865,7 +865,7 @@ namespace bgui {
                     continue;
                 result.windows.push_back({
                     value->get_title().get_buffer(), dock_area::center, 1.f, true,
-                    value->processed_rect()
+                    value->floating_restore_rect()
                 });
             }
         }
@@ -1215,6 +1215,7 @@ namespace bgui {
             if (!target)
                 continue;
 
+            target->restore();
             target->set_floating(entry.floating);
             if (entry.floating) {
                 target->set_position(entry.rect.x, entry.rect.y);

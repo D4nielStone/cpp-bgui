@@ -1,4 +1,6 @@
 #include "elem/element.hpp"
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include "bgui.hpp"
@@ -34,6 +36,7 @@ namespace {
             previous.font != current.font ||
             previous.border_radius != current.border_radius ||
             previous.border_size != current.border_size ||
+            previous.shadow != current.shadow ||
             previous.visible != current.visible;
     }
 }
@@ -80,10 +83,13 @@ void element::set_final_rect(const int x, const int y, const int w, const int h)
     const vec4i next_rect{x, y, w, h};
     if (m_arranged_rect == next_rect && (s_geometry_frame_active || m_rect == next_rect))
         return;
+    const bool position_changed = m_arranged_rect.x != x || m_arranged_rect.y != y;
     m_arranged_rect = {x, y, w, h};
     if (!s_geometry_frame_active)
         m_rect = m_arranged_rect;
     mark_render_dirty();
+    if (position_changed)
+        mark_render_dirty_subtree();
     if (s_arranging_geometry)
         m_layout_dirty = true;
     else
@@ -100,6 +106,7 @@ void element::set_position(const int x, const int y) {
         m_rect.y = y;
     }
     mark_render_dirty();
+    mark_render_dirty_subtree();
     if (s_arranging_geometry)
         m_layout_dirty = true;
     else
@@ -151,6 +158,19 @@ void element::mark_render_dirty() {
     m_render_cache_valid = false;
     if (m_parent)
         m_parent->mark_render_dirty();
+}
+
+void element::mark_render_dirty_subtree() {
+    m_render_dirty = true;
+    m_render_cache_valid = false;
+    if (auto* parent_layout = as_layout()) {
+        for (auto& [layer, children] : parent_layout->get_elements()) {
+            for (auto& child : children) {
+                if (child)
+                    child->mark_render_dirty_subtree();
+            }
+        }
+    }
 }
 
 void element::mark_style_dirty() {
@@ -273,6 +293,12 @@ void element::compute_style() {
     }
     computed_style.visual.border_radius *= scale;
     computed_style.visual.border_size *= scale;
+    if (computed_style.visual.shadow) {
+        auto& shadow = *computed_style.visual.shadow;
+        shadow.offset = shadow.offset * scale;
+        shadow.blur *= scale;
+        shadow.spread *= scale;
+    }
 
     clear_style_dirty();
     if (layout_style_changed(previous_style.layout, computed_style.layout) ||
@@ -316,6 +342,46 @@ void element::get_requires(bgui::draw_data* calls) {
             static_cast<float>(processed_height())
         }
     });
+}
+
+void element::get_shadow_requires(bgui::draw_data* calls, const bool above_siblings) {
+    if (is_style_dirty())
+        compute_style();
+    if (!computed_style.visual.shadow)
+        return;
+
+    const auto rect = processed_rect();
+    if (rect.z <= 0 || rect.w <= 0)
+        return;
+
+    const auto& shadow = *computed_style.visual.shadow;
+    if (shadow.above_siblings != above_siblings)
+        return;
+    const float blur = std::isfinite(shadow.blur) ? std::clamp(shadow.blur, 0.f, 64.f) : 0.f;
+    const float spread = std::isfinite(shadow.spread) ? std::clamp(shadow.spread, -64.f, 64.f) : 0.f;
+    const float offset_x = std::isfinite(shadow.offset.x) ? shadow.offset.x : 0.f;
+    const float offset_y = std::isfinite(shadow.offset.y) ? shadow.offset.y : 0.f;
+    const int steps = std::clamp(static_cast<int>(std::ceil(blur / 2.f)), 1, 12);
+    const auto previous_color = calls->m_draw_list.get_color();
+    for (int index = 0; index < steps; ++index) {
+        const float strength = static_cast<float>(index + 1) / steps;
+        const float outer = std::max(0.f, spread + blur * (1.f - static_cast<float>(index) / steps));
+        const float inner = std::max(0.f, spread + blur * (1.f - strength));
+        if (outer <= inner)
+            continue;
+        auto tint = shadow.tint;
+        tint.w *= strength * strength * .28f;
+        calls->m_draw_list.set_color(tint);
+        const float left = rect.x + offset_x;
+        const float top = rect.y + offset_y;
+        const float right = left + rect.z;
+        const float bottom = top + rect.w;
+        calls->m_draw_list.add_rect_filled({left - outer, top - outer}, {right + outer, top - inner});
+        calls->m_draw_list.add_rect_filled({left - outer, bottom + inner}, {right + outer, bottom + outer});
+        calls->m_draw_list.add_rect_filled({left - outer, top - inner}, {left - inner, bottom + inner});
+        calls->m_draw_list.add_rect_filled({right + inner, top - inner}, {right + outer, bottom + inner});
+    }
+    calls->m_draw_list.set_color(previous_color);
 }
 
 void element::get_cached_requires(bgui::draw_data* calls) {
