@@ -378,7 +378,9 @@ bgui::set_global_scale(1.5f);
 ```
 
 The scale must be greater than zero and can be queried with
-`bgui::get_global_scale()`.
+`bgui::get_global_scale()`. FreeType font atlases are asynchronously
+rasterized at a matching resolution when the scale changes; the previous atlas
+remains in use until the higher-resolution variant is ready.
 
 ## Back end
 

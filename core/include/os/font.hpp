@@ -46,6 +46,7 @@ namespace bgui {
     class font_manager {
     public:
         std::queue<std::string> m_font_queue;
+        std::queue<std::pair<std::string, unsigned int>> m_font_resolution_queue;
         std::unordered_map<std::string, font> m_fonts;
         std::function<void(const font&)> m_on_font_loaded;
         std::unordered_map<unsigned int, std::string> m_default_font_keys;
@@ -53,8 +54,10 @@ namespace bgui {
         static font_manager& get_instance();
         font_manager();
         ~font_manager() = default;
-        font& get_font(const std::string& name, unsigned int resolution = m_default_resolution);
-        bool has_font(const std::string& name, unsigned int resolution = m_default_resolution) const;
+        static unsigned int resolution_for_scale(float scale);
+        static unsigned int current_resolution();
+        font& get_font(const std::string& name, unsigned int resolution = 0);
+        bool has_font(const std::string& name, unsigned int resolution = 0) const;
         static std::string make_key(const std::string& name, unsigned int resolution);
         void set_font_loaded_callback(std::function<void(const font&)> callback);
         void set_default_font(const std::string& name, unsigned int resolution = m_default_resolution);

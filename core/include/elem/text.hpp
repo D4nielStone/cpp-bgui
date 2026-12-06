@@ -19,6 +19,7 @@ namespace bgui {
         void reveal_cursor_horizontally(float left, float right);
         std::string m_buffer, m_last_font;
         float m_scale;
+        unsigned int m_last_font_resolution = 0;
         bgui::vec2 m_draw_offset{0.f};
         size_t m_cursor_position = 0;
         bool m_cursor_visible = false;
@@ -50,6 +51,7 @@ namespace bgui {
 
         void update_highlight_colors();
         float get_line_number_gutter_width(const font& font, float scale) const;
+        float get_font_scale(const font& font) const;
     public:
         text(const std::string& buffer, float scale);
         ~text();

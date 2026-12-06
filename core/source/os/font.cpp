@@ -1,8 +1,14 @@
 #include "os/font.hpp"
 #include "os/asset_manager.hpp"
 #include "utils/logging.hpp"
+#include <algorithm>
 #include <stdexcept>
 #include <limits>
+#include <cmath>
+
+namespace bgui {
+    float get_global_scale();
+}
 
 const char* bgui::font_style_name(const bgui::font_style style) {
     switch (style) {
@@ -24,6 +30,20 @@ bgui::font_manager& bgui::font_manager::get_instance() {
 }
 
 bgui::font_manager::font_manager() = default;
+
+unsigned int bgui::font_manager::resolution_for_scale(const float scale) {
+    if (!std::isfinite(scale) || scale <= 0.f)
+        throw std::invalid_argument("Font scale must be finite and greater than zero.");
+    const double resolution = std::ceil(
+        static_cast<double>(m_default_resolution) * static_cast<double>(scale));
+    if (resolution > std::numeric_limits<unsigned int>::max())
+        throw std::invalid_argument("Font resolution exceeds the supported range.");
+    return static_cast<unsigned int>(std::max(1.0, resolution));
+}
+
+unsigned int bgui::font_manager::current_resolution() {
+    return resolution_for_scale(bgui::get_global_scale());
+}
 
 std::string bgui::font_manager::make_key(
     const std::string& name,
@@ -50,16 +70,30 @@ void bgui::font_manager::set_default_font(
 
 bool bgui::font_manager::has_font(
     const std::string& name,
-    const unsigned int resolution
+    unsigned int resolution
 ) const {
-    return bgui::asset_manager::get_instance().has_font(name, resolution);
+    auto& assets = bgui::asset_manager::get_instance();
+    if (resolution == 0) {
+        resolution = current_resolution();
+        return assets.has_font(name, resolution) ||
+            (resolution != m_default_resolution &&
+             assets.has_font(name, m_default_resolution));
+    }
+    return assets.has_font(name, resolution);
 }
 
 bgui::font& bgui::font_manager::get_font(
     const std::string& name,
-    const unsigned int resolution
+    unsigned int resolution
 ) {
     auto& manager = bgui::asset_manager::get_instance();
+    if (resolution == 0) {
+        resolution = current_resolution();
+        if (!manager.has_font(name, resolution) &&
+            resolution != m_default_resolution &&
+            manager.has_font(name, m_default_resolution))
+            resolution = m_default_resolution;
+    }
     if (manager.has_font(name, resolution))
         return manager.get_font(name, resolution);
 

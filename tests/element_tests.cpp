@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "bgui.hpp"
 #include "os/os.hpp"
+#include "elem/traffic_light.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -89,6 +90,22 @@ TEST(ElementTest, FinalRectManipulation) {
 	EXPECT_EQ(elem.processed_y(), 15);
 	EXPECT_EQ(elem.processed_width(), 80);
 	EXPECT_EQ(elem.processed_height(), 40);
+}
+
+TEST(ElementTest, TrafficLightCircleUsesSmoothPolygonResolution) {
+	bgui::scoped_interface interface;
+	bgui::set_global_scale(1.f);
+
+	traffic_light light{
+		traffic_light_type::close,
+		[] {}
+	};
+	light.set_final_rect(0, 0, 12, 12);
+
+	draw_data calls;
+	light.get_requires(&calls);
+
+	EXPECT_EQ(calls.m_draw_list.get_vertices().size(), 96U * 3U);
 }
 
 TEST(DrawDataTest, CachedElementOutputReusesAndInvalidates) {

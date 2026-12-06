@@ -24,6 +24,27 @@ public:
 }
 
 #ifdef BGUI_USE_FREETYPE
+TEST(AuditTest, GlobalScaleLoadsFontAtlasAtMatchingResolution) {
+    bgui::scoped_interface interface;
+    struct scale_guard {
+        float previous = bgui::get_global_scale();
+        ~scale_guard() { bgui::set_global_scale(previous); }
+    } restore_scale;
+
+    auto& fonts = bgui::font_manager::get_instance();
+    bgui::set_global_scale(1.5f);
+    ASSERT_EQ(bgui::font_manager::current_resolution(), 96u);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!fonts.has_font("nerd_font", 96) &&
+           std::chrono::steady_clock::now() < deadline) {
+        bgui::load_font_queue();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    ASSERT_TRUE(fonts.has_font("nerd_font", 96));
+    EXPECT_EQ(fonts.get_font("nerd_font").resolution, 96u);
+}
+
 TEST(AuditTest, FreeTypeSupportsRepeatedSetupShutdownAndInterfaceScopes) {
     for (int cycle = 0; cycle < 3; ++cycle) {
         bgui::scoped_interface interface;

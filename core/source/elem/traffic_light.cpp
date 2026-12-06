@@ -1,5 +1,7 @@
 #include "elem/traffic_light.hpp"
 #include "bgui.hpp"
+#include <algorithm>
+#include <cmath>
 
 void bgui::traffic_light::get_requires(draw_data *calls)
  {
@@ -35,10 +37,15 @@ void bgui::traffic_light::get_requires(draw_data *calls)
         }
 
         calls->m_draw_list.set_color(color);
+        const int segments = std::clamp(
+            static_cast<int>(std::ceil(diameter * 8.f)),
+            64,
+            128
+        );
         calls->m_draw_list.add_circle_filled(
             center,
             radius,
-            32
+            segments
         );
 
         if (previous_state == state::hover ||

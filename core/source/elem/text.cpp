@@ -241,7 +241,7 @@ size_t bgui::text::get_cursor_position_at(float x, float y) const {
         return 0;
 
     const auto& font = font_manager.get_font(computed_style.visual.font);
-    const float scale = m_scale * bgui::get_global_scale();
+    const float scale = get_font_scale(font);
     const float line_height = (font.ascent + font.descent + font.line_gap) * scale;
     if (line_height <= 0.f)
         return 0;
@@ -306,7 +306,7 @@ size_t bgui::text::get_vertical_cursor_position(size_t position, int direction) 
 
     const auto& font = font_manager.get_font(computed_style.visual.font);
     const auto rows = build_cursor_rows(
-        m_buffer, font, m_scale * bgui::get_global_scale(), m_wrap_enabled, wrap_width());
+        m_buffer, font, get_font_scale(font), m_wrap_enabled, wrap_width());
     size_t current_row = rows.size();
     float current_x = 0.f;
 
@@ -496,6 +496,22 @@ void bgui::text::on_update() {
         set_font(computed_style.visual.font);
         m_last_font = computed_style.visual.font;
     }
+    auto& fonts = font_manager::get_instance();
+    if (fonts.has_font(computed_style.visual.font)) {
+        const auto resolution = fonts.get_font(computed_style.visual.font).resolution;
+        if (m_last_font_resolution != resolution) {
+            m_last_font_resolution = resolution;
+            m_metrics_valid = false;
+            mark_layout_dirty();
+            mark_render_dirty();
+        }
+    }
+}
+
+float bgui::text::get_font_scale(const font& font) const {
+    return m_scale * bgui::get_global_scale() *
+        static_cast<float>(font_manager::m_default_resolution) /
+        static_cast<float>(std::max(1u, font.resolution));
 }
 
 float bgui::text::wrap_width() const {
@@ -505,8 +521,10 @@ float bgui::text::wrap_width() const {
         const auto& padding = parent->computed_style.layout.padding;
         auto& fonts = font_manager::get_instance();
         float gutter = 0.f;
-        if (fonts.has_font(computed_style.visual.font))
-            gutter = get_line_number_gutter_width(fonts.get_font(computed_style.visual.font), m_scale * bgui::get_global_scale());
+        if (fonts.has_font(computed_style.visual.font)) {
+            const auto& font = fonts.get_font(computed_style.visual.font);
+            gutter = get_line_number_gutter_width(font, get_font_scale(font));
+        }
         return std::max(1.f, parent->processed_width() - padding.x - padding.z - gutter - 12.f);
     }
     return 500.f * bgui::get_global_scale();
@@ -525,7 +543,7 @@ void bgui::text::calc_content_size(const layer&) {
         return;
     }
 
-    const float scale = m_scale * bgui::get_global_scale();
+    const float scale = get_font_scale(font);
     if (type != "icon" && m_metrics_valid && m_metrics_font == &font &&
         m_metrics_scale == scale && m_metrics_wrap == m_wrap_enabled &&
         (!m_wrap_enabled || m_metrics_wrap_width == wrap_width()) &&
@@ -611,7 +629,7 @@ void bgui::text::calc_content_size(const layer&) {
         ? 12.f * bgui::get_global_scale() : 0.f;
     set_content_size({
         static_cast<int>(std::ceil(text_width + caret_space + get_line_number_gutter_width(
-            font, m_scale * bgui::get_global_scale()))),
+            font, get_font_scale(font)))),
         static_cast<int>(std::ceil(text_height))
     });
     m_metrics_valid = true;
@@ -636,7 +654,7 @@ float bgui::text::get_text_width(const std::string& t) const {
     const auto& font = font_manager.get_font(computed_style.visual.font);
     const auto& chs = font.chs;
     if (chs.empty()) return 0.0f;
-    const float scale = m_scale * bgui::get_global_scale();
+    const float scale = get_font_scale(font);
     const float wrap_width = this->wrap_width();
 
     float line_x = 0.f;
@@ -669,7 +687,7 @@ void bgui::text::reveal_cursor_horizontally(float left, float right) {
         return;
     calc_content_size(layer::base);
     const auto& font = fonts.get_font(computed_style.visual.font);
-    const float scale = m_scale * bgui::get_global_scale();
+    const float scale = get_font_scale(font);
     float origin = static_cast<float>(processed_x()) + m_draw_offset.x +
         get_line_number_gutter_width(font, scale);
     if (computed_style.layout.align.x == alignment::center)
@@ -700,7 +718,7 @@ void bgui::text::get_requires(bgui::draw_data* data) {
     const auto& chs = font.chs;
     if (chs.empty()) return;
 
-    const float scale = m_scale * bgui::get_global_scale();
+    const float scale = get_font_scale(font);
     float ascent   = font.ascent * scale;
     float descent  = font.descent * scale;
     float line_gap = font.line_gap * scale;

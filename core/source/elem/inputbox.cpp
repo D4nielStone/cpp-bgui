@@ -580,9 +580,11 @@ void bgui::inputbox::on_update() {
             m_input_buffer.substr(start, m_cursor_position - start))));
         int gutter = 0;
         auto& fonts = font_manager::get_instance();
-        if (fonts.has_font(m_text->computed_style.visual.font))
+        if (fonts.has_font(m_text->computed_style.visual.font)) {
+            const auto& font = fonts.get_font(m_text->computed_style.visual.font);
             gutter = static_cast<int>(std::ceil(m_text->get_line_number_gutter_width(
-                fonts.get_font(m_text->computed_style.visual.font), m_text->m_scale * get_global_scale())));
+                font, m_text->get_font_scale(font))));
+        }
         const int left = processed_x() + gutter;
         const int right = processed_x() + processed_width() - 12;
         const int x = m_text->processed_x() + gutter + caret;

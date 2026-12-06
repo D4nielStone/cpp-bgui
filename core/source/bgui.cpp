@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -33,7 +34,7 @@ static std::queue<std::function<void()>> s_functions;
 static bgui::element* s_keyboard_focused = nullptr;
 static bgui::element* s_mouse_target = nullptr;
 static bgui::element* s_mouse_captured = nullptr;
-static float s_global_scale = 1.f;
+static float s_global_scale = 0.5f;
 static bgui::element* s_tooltip_target = nullptr;
 static std::chrono::steady_clock::time_point s_tooltip_since;
 namespace {
@@ -1066,12 +1067,15 @@ void bgui::add_function(const std::function<void()>& f) {
 }
 
 void bgui::set_global_scale(float scale) {
-    if (scale <= 0.f) {
+    if (!std::isfinite(scale) || scale <= 0.f) {
         throw std::invalid_argument("[BGUI] Global scale must be greater than zero.");
     }
     if (s_global_scale == scale)
         return;
     s_global_scale = scale;
+#ifdef BGUI_USE_FREETYPE
+    bgui::request_font_resolution(bgui::font_manager::current_resolution());
+#endif
     if (s_main_layout) {
         s_main_layout->mark_style_dirty();
     }
