@@ -349,7 +349,6 @@ int run_example() {
         }
     }
 
-    lifetime.freetype = false;
     return 0;
 }
 }
