@@ -53,6 +53,31 @@ TEST(DeclarativeStyleTest, ThemeAlignmentShorthandInitializesBothAxes) {
     EXPECT_EQ(*loaded.types.at("pair").layout.align, (vec<2, alignment>{alignment::start, alignment::end}));
 }
 
+TEST(DeclarativeStyleTest, ThemeLoadsVisualShadows) {
+    const auto path = std::filesystem::temp_directory_path() /
+        ("bgui-shadow-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()) + ".cfg");
+    struct cleanup {
+        std::filesystem::path path;
+        ~cleanup() { std::error_code error; std::filesystem::remove(path, error); }
+    } cleanup{path};
+    {
+        std::ofstream file(path);
+        file << "[class.toolbar]\n"
+                "visual.shadow = 0, 2, 7, 0, 0, 0, 0, 0.32, true\n";
+        ASSERT_TRUE(file.good());
+    }
+
+    const auto loaded = load_theme(path.string());
+    const auto& shadow = loaded.classes.at("toolbar").visual.shadow;
+    ASSERT_TRUE(shadow.has_value());
+    EXPECT_EQ(shadow->offset, (vec2{0.f, 2.f}));
+    EXPECT_FLOAT_EQ(shadow->blur, 7.f);
+    EXPECT_FLOAT_EQ(shadow->spread, 0.f);
+    EXPECT_EQ(shadow->tint, (color{0.f, 0.f, 0.f, .32f}));
+    EXPECT_TRUE(shadow->above_siblings);
+}
+
 TEST(StyleVisualTest, ResolveBackgroundColor) {
 	bgui::scoped_interface interface;
 	element elem;

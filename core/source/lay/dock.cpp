@@ -1586,6 +1586,8 @@ namespace bgui {
             };
             std::function<void(window*, const vec4i&)> arrange_window;
             arrange_window = [this, &arrange_window, &compact_height, scale, area](window* value, const vec4i& bounds) {
+                if (value->is_floating())
+                    return;
                 auto remaining = bounds;
                 for (auto& split : m_nested_splits) {
                     if (split.anchor != value)

@@ -66,6 +66,8 @@ void bgui::font_manager::set_default_font(
         throw std::invalid_argument("Default font name and resolution are required.");
 
     bgui::asset_manager::get_instance().set_default_font(name, resolution);
+    if (resolution == m_default_resolution)
+        m_default_font_name = name;
 }
 
 bool bgui::font_manager::has_font(

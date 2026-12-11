@@ -755,17 +755,28 @@ TEST(DockTest, PinnedWindowUnpinsAfterDraggingItsHeader) {
 
     auto& context = bgui::get_context();
     context.m_input_map[bgui::input_key::mouse_left] = bgui::input_action::press;
-    panel.get_title().set_drag({10, 0});
+    const auto scale = bgui::get_global_scale();
+    const int drag_threshold = std::max(12, static_cast<int>(24.f * scale));
+    const int drag_step = (drag_threshold + 2) / 3;
+    panel.get_title().set_drag({drag_step, 0});
     panel.on_update();
     EXPECT_FALSE(panel.is_floating());
-    panel.get_title().set_drag({10, 0});
+    panel.get_title().set_drag({drag_step, 0});
     panel.on_update();
     EXPECT_FALSE(panel.is_floating());
-    panel.get_title().set_drag({10, 0});
+    panel.get_title().set_drag({drag_step, 0});
     panel.on_update();
 
     EXPECT_TRUE(panel.is_floating());
     EXPECT_TRUE(close->is_enabled());
+    const auto detached_x = panel.processed_x();
+    const auto detached_y = panel.processed_y();
+    dock.compute_style();
+    dock.process_required_size({900, 600});
+    dock.cascade_style();
+    update_dock(dock);
+    EXPECT_EQ(panel.processed_rect(), (bgui::vec4i{
+        detached_x, detached_y, static_cast<int>(480 * scale), static_cast<int>(360 * scale)}));
     context.m_input_map[bgui::input_key::mouse_left] = bgui::input_action::none;
     dock.cascade_style();
     update_dock(dock);
@@ -1023,8 +1034,13 @@ TEST(DockTest, FloatingWindowDragAndCornerResizePublishExactGeometryInSameFrame)
     row.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
     auto& nested = row.add<bgui::linear>();
     nested.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
+    auto& wrapped = nested.add<bgui::text>(
+        "Text wrapping must return to the same position after resizing the window",
+        0.3f);
+    wrapped.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     auto& button = nested.add<bgui::button>("Content", 0.3f, [] {});
     for (int frame = 0; frame < 5; ++frame) bgui::on_update();
+    const auto original_text = wrapped.processed_rect();
     for (int step = 0; step < 5; ++step) {
         const auto before = panel.processed_rect();
         const auto content = button.get_label().processed_rect();
@@ -1034,7 +1050,11 @@ TEST(DockTest, FloatingWindowDragAndCornerResizePublishExactGeometryInSameFrame)
         EXPECT_EQ(panel.processed_y(), before.y + 17);
         EXPECT_EQ(button.get_label().processed_x(), content.x + 13);
         EXPECT_EQ(button.get_label().processed_y(), content.y + 17);
+        EXPECT_EQ(wrapped.processed_x(), original_text.x + (step + 1) * 13);
+        EXPECT_EQ(wrapped.processed_y(), original_text.y + (step + 1) * 17);
     }
+    const auto dragged_panel = panel.processed_rect();
+    const auto dragged_text = wrapped.processed_rect();
     bgui::element* corner = nullptr;
     for (auto& [layer, children] : panel.get_elements())
         for (auto& child : children)
@@ -1052,6 +1072,12 @@ TEST(DockTest, FloatingWindowDragAndCornerResizePublishExactGeometryInSameFrame)
         EXPECT_EQ(panel.processed_x() + panel.processed_width(), before.x + before.z);
         EXPECT_EQ(panel.processed_y() + panel.processed_height(), before.y + before.w);
     }
+    for (int step = 0; step < 5; ++step) {
+        corner->set_drag({-7, -9});
+        bgui::on_update();
+    }
+    EXPECT_EQ(panel.processed_rect(), dragged_panel);
+    EXPECT_EQ(wrapped.processed_rect(), dragged_text);
     }
     bgui::set_global_scale(1.f);
 }

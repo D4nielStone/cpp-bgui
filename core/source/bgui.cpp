@@ -793,6 +793,9 @@ static void dispatch_mouse_hit(bgui::element& element, bool click) {
 
 static bool update_inputs(bgui::layout& lay, bool previous_pressed,
                           const bgui::vec2i& previous_position) {
+    if (!lay.is_enabled())
+        return false;
+
     auto m = bgui::get_mouse_position();
     float mx = m[0];
     float my = m[1];

@@ -527,6 +527,28 @@ float bgui::text::wrap_width() const {
         }
         return std::max(1.f, parent->processed_width() - padding.x - padding.z - gutter - 12.f);
     }
+    const auto& padding = computed_style.layout.padding;
+    const auto width_mode = computed_style.layout.size_mode.x;
+    const bool has_explicit_pixel_width =
+        width_mode == mode::pixel && computed_style.layout.size.x > 0.f;
+    if (processed_width() > 0 &&
+        (has_explicit_pixel_width || width_mode == mode::same)) {
+        return std::max(1.f,
+            static_cast<float>(processed_width()) - padding.x - padding.z);
+    }
+    if (parent && parent->processed_width() > 0) {
+        const auto& parent_padding = parent->computed_style.layout.padding;
+        const auto& margin = computed_style.layout.margin;
+        float available_width = static_cast<float>(parent->processed_width() -
+            parent_padding.x - parent_padding.z - margin.x - margin.z);
+        if (width_mode == mode::percent)
+            available_width *= std::clamp(computed_style.layout.size.x, 0.f, 100.f) / 100.f;
+        return std::max(1.f,
+            available_width - padding.x - padding.z);
+    }
+    if (processed_width() > computed_style.layout.limit_min.x)
+        return std::max(1.f,
+            static_cast<float>(processed_width()) - padding.x - padding.z);
     return 500.f * bgui::get_global_scale();
 }
 

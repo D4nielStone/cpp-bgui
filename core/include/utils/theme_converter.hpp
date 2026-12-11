@@ -106,6 +106,22 @@ namespace bgui {
             else if (key == "visual.visible") {
                 out.visual.visible = to_bool(val[0]);
             }
+            else if (key == "visual.shadow") {
+                if (val.size() == 9 &&
+                    (val[8] == "true" || val[8] == "false" ||
+                     val[8] == "1" || val[8] == "0")) {
+                    out.visual.shadow = box_shadow{
+                        {to_float(val[0]), to_float(val[1])},
+                        to_float(val[2]),
+                        to_float(val[3]),
+                        {to_float(val[4]), to_float(val[5]),
+                            to_float(val[6]), to_float(val[7])},
+                        to_bool(val[8])
+                    };
+                } else {
+                    detail::log_err() << "[ThemeConverter] Invalid shadow value.\n";
+                }
+            }
             else if (key == "visual.font") {
                 out.visual.font = val[0];
             }

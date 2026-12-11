@@ -50,6 +50,7 @@ namespace bgui {
         std::unordered_map<std::string, font> m_fonts;
         std::function<void(const font&)> m_on_font_loaded;
         std::unordered_map<unsigned int, std::string> m_default_font_keys;
+        std::string m_default_font_name;
         static constexpr unsigned int m_default_resolution = 64;
         static font_manager& get_instance();
         font_manager();

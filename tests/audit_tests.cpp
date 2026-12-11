@@ -57,6 +57,36 @@ TEST(AuditTest, GlobalScaleLoadsFontAtlasAtMatchingResolution) {
     EXPECT_EQ(fonts.get_font("nerd_font").resolution, 96u);
 }
 
+TEST(AuditTest, ExplicitDefaultFontSelectionSurvivesScaleChange) {
+    bgui::scoped_interface interface;
+    struct scale_guard {
+        float previous = bgui::get_global_scale();
+        ~scale_guard() { bgui::set_global_scale(previous); }
+    } restore_scale;
+
+    bgui::set_global_scale(1.f);
+    auto& fonts = bgui::font_manager::get_instance();
+    const auto path = bgui::asset_manager::get_instance().resolve_asset_path(
+        "fonts/3270NerdFont-Regular.ttf");
+    bgui::ft_load_font("scale-default-selection", path,
+        bgui::font_manager::m_default_resolution);
+    fonts.set_default_font("scale-default-selection");
+    bgui::set_global_scale(1.5f);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while ((!fonts.has_font("scale-default-selection", 96) ||
+            !fonts.has_font("default", 96)) &&
+           std::chrono::steady_clock::now() < deadline) {
+        bgui::load_font_queue();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    ASSERT_TRUE(fonts.has_font("scale-default-selection", 96));
+    ASSERT_TRUE(fonts.has_font("default", 96));
+    EXPECT_EQ(&fonts.get_font("default", 96),
+        &fonts.get_font("scale-default-selection", 96));
+}
+
 TEST(AuditTest, FreeTypeSupportsRepeatedSetupShutdownAndInterfaceScopes) {
     for (int cycle = 0; cycle < 3; ++cycle) {
         bgui::scoped_interface interface;
@@ -235,6 +265,80 @@ TEST(AuditTest, ChangingOneTextDoesNotMeasureCleanSiblings) {
     EXPECT_EQ(second.measurements, 0);
 }
 
+#ifdef BGUI_USE_FREETYPE
+TEST(AuditTest, TextWrapUsesWidgetBoundsAtGlobalScale) {
+    bgui::scoped_interface interface;
+    struct scale_guard {
+        float previous = bgui::get_global_scale();
+        ~scale_guard() { bgui::set_global_scale(previous); }
+    } restore_scale;
+
+    const auto font_path = bgui::asset_manager::get_instance().resolve_asset_path(
+        "fonts/3270NerdFont-Regular.ttf");
+    auto& fonts = bgui::font_manager::get_instance();
+    bgui::ft_load_font("bounded-text-test", font_path,
+        bgui::font_manager::m_default_resolution);
+    fonts.set_default_font("bounded-text-test");
+
+    auto& root = bgui::get_layout().add<bgui::linear>(bgui::orientation::vertical);
+    root.style.layout.require_width(bgui::mode::pixel, 120.f);
+    root.style.layout.require_height(bgui::mode::wrap_content);
+    auto& label = root.add<bgui::text>(
+        "Interface text that must remain inside its widget bounds", .3f);
+    label.style.visual.font = "bounded-text-test";
+    label.style.layout.require_width(bgui::mode::match_parent);
+    label.style.layout.require_height(bgui::mode::wrap_content);
+    label.set_wrap(true);
+    auto& explicitly_sized = root.add<bgui::text>(
+        "Explicitly sized text remains within its own bounds", .3f);
+    explicitly_sized.style.visual.font = "bounded-text-test";
+    explicitly_sized.style.layout.require_width(bgui::mode::pixel, 64.f);
+    explicitly_sized.style.layout.require_height(bgui::mode::wrap_content);
+    explicitly_sized.set_wrap(true);
+
+    for (const float scale : {1.25f, 1.5f, 2.f}) {
+        bgui::set_global_scale(scale);
+        bgui::on_update();
+        EXPECT_LE(label.processed_width(), 120.f * scale);
+        EXPECT_LE(label.get_text_width(label.get_buffer()), label.processed_width());
+        EXPECT_GT(label.get_content_size().y, 0);
+        EXPECT_LE(explicitly_sized.get_content_size().x,
+            explicitly_sized.processed_width());
+    }
+    bgui::set_global_scale(1.f);
+}
+
+TEST(AuditTest, DefaultTextWrapUsesAvailableParentWidth) {
+    bgui::scoped_interface interface;
+    struct scale_guard {
+        float previous = bgui::get_global_scale();
+        ~scale_guard() { bgui::set_global_scale(previous); }
+    } restore_scale;
+
+    bgui::set_global_scale(1.f);
+    const auto font_path = bgui::asset_manager::get_instance().resolve_asset_path(
+        "fonts/3270NerdFont-Regular.ttf");
+    auto& fonts = bgui::font_manager::get_instance();
+    bgui::ft_load_font("parent-width-wrap-test", font_path,
+        bgui::font_manager::m_default_resolution);
+    fonts.set_default_font("parent-width-wrap-test");
+
+    auto& panel = bgui::get_layout().add<bgui::linear>(bgui::orientation::vertical);
+    panel.style.layout.require_width(bgui::mode::pixel, 240.f);
+    panel.style.layout.require_height(bgui::mode::pixel, 300.f);
+    auto& label = panel.add<bgui::text>(
+        "This text must wrap using the available width of its parent layout", .3f);
+    label.style.visual.font = "parent-width-wrap-test";
+
+    bgui::on_update();
+
+    EXPECT_EQ(label.computed_style.layout.size_mode.x, bgui::mode::pixel);
+    EXPECT_FLOAT_EQ(label.computed_style.layout.size.x, 0.f);
+    EXPECT_GT(label.get_content_size().x, 15);
+    EXPECT_LE(label.get_content_size().x, panel.processed_width());
+}
+#endif
+
 namespace {
 class click_probe : public bgui::element {
 public:
@@ -287,6 +391,34 @@ TEST(AuditTest, FirstClickHitsAnOverlayOnlyLayout) {
     click_at_origin();
     EXPECT_EQ(clicks, 1);
     EXPECT_EQ(root.get_elements().count(bgui::layer::base), 0U);
+}
+
+TEST(AuditTest, InvisibleLayoutDoesNotBlockVisibleChildInput) {
+    bgui::scoped_interface interface;
+    int clicks = 0;
+    auto& parent = bgui::get_layout().add<bgui::linear>(bgui::orientation::vertical);
+    parent.style.visual.visible = false;
+    parent.set_final_rect(0, 0, 100, 100);
+    auto& probe = parent.add<click_probe>(clicks, false);
+    probe.set_final_rect(0, 0, 100, 100);
+
+    click_at_origin();
+
+    EXPECT_EQ(clicks, 1);
+    EXPECT_EQ(bgui::get_mouse_target(), &probe);
+}
+
+TEST(AuditTest, InvisibleInteractiveWidgetStillReceivesInput) {
+    bgui::scoped_interface interface;
+    int clicks = 0;
+    auto& probe = bgui::get_layout().add<click_probe>(clicks, false);
+    probe.style.visual.visible = false;
+    probe.set_final_rect(0, 0, 100, 100);
+
+    click_at_origin();
+
+    EXPECT_EQ(clicks, 1);
+    EXPECT_EQ(bgui::get_mouse_target(), &probe);
 }
 
 TEST(AuditTest, RejectsInvalidLayoutCounts) {
