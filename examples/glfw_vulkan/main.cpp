@@ -5,6 +5,7 @@
 #include <exception>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 struct backend_lifetime {
@@ -70,35 +71,42 @@ int run_example() {
             "Vulkan showcase",
             bgui::dock_area::center
         );
+        auto& floating = workspace.add<bgui::window>(
+            "Floating window",
+            0.3f,
+            true
+        );
+        floating.set_position(1000, 95);
+
         auto& status = gallery.add<bgui::text>(
-            "Vulkan backend ready",
-            0.36f
+            "Ready — drag the dock dividers or window tabs to rearrange the workspace.",
+            0.33f
         );
         status.style.layout.require_mode(
             bgui::mode::match_parent,
             bgui::mode::wrap_content
         );
-        status.set_wrap(false);
 
-        gallery.add<bgui::text>("Controls", 0.55f);
-        auto& progress = gallery.add<bgui::progress_bar>(0.f, 100.f, 35.f);
-        progress.style.layout.require_width(bgui::mode::match_parent);
-        progress.style.layout.require_height(bgui::mode::pixel, 14.f);
+        gallery.add<bgui::text>("Widgets", 0.55f);
+        gallery.add<bgui::text>(
+            "Buttons, fields, selectors, progress bars, images, and layouts.",
+            0.36f
+        );
 
-        auto& slider = gallery.add<bgui::slider>(0.f, 100.f, 35.f);
-        slider.style.layout.require_width(bgui::mode::match_parent);
-        slider.style.layout.require_height(bgui::mode::pixel, 24.f);
-        slider.set_step(5.f);
-        slider.set_on_change(
-            [&progress, &status](float value) {
-                progress.set_value(value);
-                status.set_buffer(
-                    "Progress: " +
-                    std::to_string(static_cast<int>(value)) +
-                    "%"
+        auto& click_count = gallery.add<bgui::text>("Button clicks: 0", 0.38f);
+        int button_clicks = 0;
+        auto& action_button = gallery.add<bgui::button>(
+            "Click me",
+            0.3f,
+            [&click_count, &button_clicks]() {
+                ++button_clicks;
+                click_count.set_buffer(
+                    "Button clicks: " + std::to_string(button_clicks)
                 );
             }
         );
+        action_button.id = "showcase-action";
+        action_button.add_class("primary");
 
         auto& theme_toggle = gallery.add<bgui::checkbox>(
             "Dark theme",
@@ -108,16 +116,174 @@ int run_example() {
         theme_toggle.set_on_change([&styles](bool dark) {
             styles.apply_theme(dark ? bgui::dark_theme() : bgui::light_theme());
         });
+        auto& enable_toggle = gallery.add<bgui::checkbox>(
+            "Enable theme switch",
+            0.38f,
+            true
+        );
+        enable_toggle.set_on_change([&theme_toggle](bool enabled) {
+            theme_toggle.set_enable(enabled);
+        });
 
+        auto& selection_text = gallery.add<bgui::text>(
+            "Selected: Vulkan",
+            0.38f
+        );
+        auto& renderer_combo = gallery.add<bgui::combo_box>(
+            std::vector<std::string>{"OpenGL", "Vulkan", "Custom"},
+            0.38f
+        );
+        renderer_combo.set_on_change(
+            [&selection_text](std::size_t, const std::string& option) {
+                selection_text.set_buffer("Selected: " + option);
+            }
+        );
+
+        auto& progress_label = gallery.add<bgui::text>("Progress: 35%", 0.38f);
+        auto& progress = gallery.add<bgui::progress_bar>(
+            0.f,
+            100.f,
+            35.f
+        );
+        progress.style.layout.require_width(bgui::mode::match_parent);
+        progress.style.layout.require_height(bgui::mode::pixel, 14.f);
+        auto& progress_slider = gallery.add<bgui::slider>(
+            0.f,
+            100.f,
+            35.f
+        );
+        progress_slider.style.layout.require_width(bgui::mode::match_parent);
+        progress_slider.style.layout.require_height(bgui::mode::pixel, 24.f);
+        progress_slider.set_step(5.f);
+        progress_slider.set_on_change(
+            [&progress, &progress_label](float value) {
+                progress.set_value(value);
+                progress_label.set_buffer(
+                    "Progress: " + std::to_string(static_cast<int>(value)) + "%"
+                );
+            }
+        );
         gallery.add<bgui::button>(
             "Reset",
             0.36f,
-            [&progress, &slider, &status]() {
-                slider.set_value(35.f);
+            [&progress, &progress_slider, &progress_label, &status]() {
+                progress_slider.set_value(35.f);
                 progress.set_value(35.f);
+                progress_label.set_buffer("Progress: 35%");
                 status.set_buffer("Progress reset");
             }
         );
+
+        auto& color_label = gallery.add<bgui::text>(
+            "Color picker — click or drag inside the palette:",
+            0.33f
+        );
+        color_label.style.layout.require_mode(
+            bgui::mode::match_parent,
+            bgui::mode::wrap_content
+        );
+        auto& color_picker = gallery.add<bgui::color_picker>(
+            bgui::color{0.2f, 0.55f, 0.9f, 1.f}
+        );
+        color_picker.style.layout.require_size(150.f, 110.f);
+        color_picker.set_on_change([&status](const bgui::color& color) {
+            status.set_buffer(
+                "Color: " +
+                std::to_string(static_cast<int>(color.r * 255.f)) + ", " +
+                std::to_string(static_cast<int>(color.g * 255.f)) + ", " +
+                std::to_string(static_cast<int>(color.b * 255.f))
+            );
+        });
+
+        gallery.add<bgui::field>(
+            "Name",
+            "",
+            0.36f,
+            [&status](const std::string& value) {
+                status.set_buffer("Submitted name: " + value);
+            },
+            "Type a name and press Enter"
+        );
+
+        auto& editor = gallery.add<bgui::inputbox>(
+            "print('Hello from cpp-bgui')\n",
+            "Multiline editor",
+            0.34f,
+            nullptr,
+            bgui::input_mode::multiline
+        );
+        editor.style.layout.require_mode(
+            bgui::mode::match_parent,
+            bgui::mode::pixel
+        );
+        editor.style.layout.require_height(bgui::mode::pixel, 90.f);
+        editor.set_wrap(true);
+        editor.set_editor_guides_enabled(true);
+        gallery.use_highlight_config("lua_highlight.json");
+
+        auto& position = gallery.add<bgui::vector_field>(
+            "Position",
+            std::vector<std::string>{"X", "Y", "Z"},
+            0.34f
+        );
+        position.style.layout.require_width(bgui::mode::match_parent);
+
+        auto& about = gallery.add<bgui::details>(
+            "Details / collapsible content",
+            true
+        );
+        about.content().add<bgui::text>(
+            "Details can show or hide nested content.",
+            0.34f
+        );
+
+        auto& modal = root.add<bgui::modal, bgui::layer::overlay>();
+        modal.add<bgui::text>(
+            "This modal is an overlay. Confirm to close it.",
+            0.38f
+        );
+        modal.set_confirmation_text("Close");
+        modal.set_on_confirm([&status]() {
+            status.set_buffer("Modal confirmed and closed.");
+        });
+        modal.set_enable(false);
+        gallery.add<bgui::button>(
+            "Show modal",
+            0.38f,
+            [&modal]() {
+                modal.set_enable(true);
+            }
+        );
+
+        auto& config_menu = menu_bar.add_button("Layout");
+        config_menu.add_item(
+            "Save dock layout",
+            0.34f,
+            [&status]() {
+                const std::string path = "bgui-vulkan-showcase-layout.ini";
+                if (bgui::save_configuration(path)) {
+                    status.set_buffer("Dock layout saved to " + path);
+                } else {
+                    status.set_buffer("Could not save layout to " + path);
+                    std::cerr << "Could not save BGUI layout to " << path << '\n';
+                }
+            }
+        );
+        config_menu.add_item(
+            "Load dock layout",
+            0.34f,
+            [&status]() {
+                const std::string path = "bgui-vulkan-showcase-layout.ini";
+                if (bgui::load_configuration(path)) {
+                    status.set_buffer("Dock layout loaded from " + path);
+                } else {
+                    status.set_buffer("Could not load layout from " + path);
+                    std::cerr << "Could not load BGUI layout from " << path << '\n';
+                }
+            }
+        );
+        config_menu.add_separator();
+        config_menu.add_button("Close menu");
 
         menu_bar.add_menu(
             "Theme",
@@ -150,6 +316,24 @@ int run_example() {
                         }
                     );
                 }
+            }
+        );
+
+        menu_bar.add_menu("About", [&status]() {
+            status.set_buffer(
+                "cpp-bgui Vulkan showcase — widgets, layouts, themes, and docking."
+            );
+        });
+
+        floating.add<bgui::text>(
+            "This window can be dragged, resized, docked, or closed.",
+            0.36f
+        );
+        floating.add<bgui::button>(
+            "Focus gallery",
+            0.36f,
+            [&workspace, &gallery]() {
+                workspace.focus_window(&gallery);
             }
         );
 

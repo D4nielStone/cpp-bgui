@@ -173,6 +173,11 @@ int main() {
 }
 ```
 
+The `examples/glfw_vulkan` showcase includes the same interactive widget gallery
+as the OpenGL example: buttons, checkboxes, a combo box, progress controls, color
+picker, text field, Lua editor with syntax highlighting, vector field, collapsible
+details, modal, floating window, and layout/theme/scale menus.
+
 ### Text wrapping
 
 `bgui::text` does not wrap lines by default. This keeps labels and status text
