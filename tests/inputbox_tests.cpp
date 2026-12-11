@@ -5,6 +5,8 @@
 #include "os/os.hpp"
 #include "utils/syntax_highlight.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <regex>
 #include <stdexcept>
 #include <utility>
@@ -12,23 +14,22 @@
 namespace {
     void ensure_test_font() {
         auto& fonts = bgui::font_manager::get_instance();
-        if (fonts.has_font("default"))
-            return;
-
-        bgui::font test_font;
-        test_font.ascent = 8.f;
-        test_font.descent = 2.f;
-        for (char32_t codepoint = 32; codepoint < 127; ++codepoint) {
-            bgui::character glyph;
-            glyph.size = {8, 10};
-            glyph.bearing = {0, 8};
-            glyph.advance = 8;
-            test_font.chs.emplace(codepoint, glyph);
-        }
-
         constexpr auto resolution = bgui::font_manager::m_default_resolution;
-        bgui::asset_manager::get_instance().store_font(
-            "input-area-test", resolution, std::move(test_font));
+        if (!fonts.has_font("input-area-test", resolution)) {
+            bgui::font test_font;
+            test_font.ascent = 8.f;
+            test_font.descent = 2.f;
+            for (char32_t codepoint = 32; codepoint < 127; ++codepoint) {
+                bgui::character glyph;
+                glyph.size = {8, 10};
+                glyph.bearing = {0, 8};
+                glyph.advance = 8;
+                test_font.chs.emplace(codepoint, glyph);
+            }
+
+            bgui::asset_manager::get_instance().store_font(
+                "input-area-test", resolution, std::move(test_font));
+        }
         fonts.set_default_font("input-area-test", resolution);
     }
 }
@@ -356,6 +357,17 @@ TEST(InputAreaTest, ControlArrowsAndDeleteOperateOnWholeWords) {
     context.m_input_map.clear();
 }
 
+TEST(InputAreaTest, TextDoesNotWrapByDefault) {
+    bgui::scoped_interface interface;
+    ensure_test_font();
+
+    bgui::text label(std::string(800, 'a'), 0.33f);
+    EXPECT_FALSE(label.is_wrap_enabled());
+
+    label.set_wrap(true);
+    EXPECT_TRUE(label.is_wrap_enabled());
+}
+
 TEST(InputAreaTest, MultilineWrapCanBeToggled) {
     bgui::scoped_interface interface;
     ensure_test_font();
@@ -383,13 +395,13 @@ TEST(InputAreaTest, TextDrawCallsAreClippedToInputBoxRect) {
     input.get_label().set_final_rect(20, 30, 100, 15);
 
     bgui::draw_data data;
-    data.m_clip_rect = {0, 35, 100, 20};
+    data.m_clip_rect = {0, 31, 100, 20};
     input.get_requires(&data);
 
     ASSERT_GT(data.m_quad_requires.size(), 1U);
     data.m_quad_requires.pop();
     while (!data.m_quad_requires.empty()) {
-        EXPECT_EQ(data.m_quad_requires.front().m_clip_rect, (bgui::vec4i{20, 35, 40, 10}));
+        EXPECT_EQ(data.m_quad_requires.front().m_clip_rect, (bgui::vec4i{20, 31, 40, 14}));
         data.m_quad_requires.pop();
     }
 }
@@ -424,18 +436,18 @@ TEST(InputAreaTest, DelimiterColorsRequireAnExplicitCodeMode) {
 TEST(InputAreaTest, LoadsOrderedRegexHighlightRulesFromJsonAsset) {
     const auto rules = bgui::load_syntax_highlight_config("lua_highlight.json");
 
-    ASSERT_EQ(rules.size(), 6U);
-    EXPECT_TRUE(std::regex_search(std::string("\"text\""), rules[0].expression));
-    EXPECT_TRUE(std::regex_search(std::string("-- function name"), rules[1].expression));
-    EXPECT_TRUE(std::regex_search(std::string("function"), rules[2].expression));
-    EXPECT_TRUE(std::regex_search(std::string("return"), rules[2].expression));
-    EXPECT_TRUE(std::regex_search(std::string("function my_func"), rules[3].expression));
-    EXPECT_TRUE(std::regex_search(std::string("{"), rules[4].expression));
-    EXPECT_TRUE(std::regex_search(std::string("}"), rules[4].expression));
-    EXPECT_FLOAT_EQ(rules[2].color.r, 0x56 / 255.f);
-    EXPECT_FLOAT_EQ(rules[2].color.g, 0x9C / 255.f);
-    EXPECT_FLOAT_EQ(rules[3].color.r, 0xDC / 255.f);
-    EXPECT_FLOAT_EQ(rules[4].color.r, 0xDC / 255.f);
+    ASSERT_EQ(rules.size(), 22U);
+    EXPECT_TRUE(std::regex_search(std::string("\"text\""), rules[4].expression));
+    EXPECT_TRUE(std::regex_search(std::string("-- function name"), rules[2].expression));
+    EXPECT_TRUE(std::regex_search(std::string("function"), rules[7].expression));
+    EXPECT_TRUE(std::regex_search(std::string("return"), rules[7].expression));
+    EXPECT_TRUE(std::regex_search(std::string("my_func("), rules[13].expression));
+    EXPECT_TRUE(std::regex_search(std::string("{"), rules[19].expression));
+    EXPECT_TRUE(std::regex_search(std::string("}"), rules[19].expression));
+    EXPECT_FLOAT_EQ(rules[7].color.r, 0x56 / 255.f);
+    EXPECT_FLOAT_EQ(rules[7].color.g, 0x9C / 255.f);
+    EXPECT_FLOAT_EQ(rules[13].color.r, 0xDC / 255.f);
+    EXPECT_FLOAT_EQ(rules[19].color.r, 0xFF / 255.f);
 }
 
 TEST(InputAreaTest, LoadsPythonAndCfgHighlightRulesFromJsonAssets) {
@@ -451,6 +463,26 @@ TEST(InputAreaTest, LoadsPythonAndCfgHighlightRulesFromJsonAssets) {
     EXPECT_TRUE(std::regex_search(std::string("; comment"), cfg_rules[0].expression));
     EXPECT_TRUE(std::regex_search(std::string("[section]"), cfg_rules[1].expression));
     EXPECT_TRUE(std::regex_search(std::string("key = value"), cfg_rules[2].expression));
+}
+
+TEST(InputAreaTest, InvalidRegexRuleIsSkipped) {
+    const auto path =
+        std::filesystem::temp_directory_path() / "bgui-invalid-highlight.json";
+    {
+        std::ofstream file(path);
+        file << R"({
+            "rules": [
+                { "pattern": "(?<=\\.)name", "color": "#FF0000" },
+                { "pattern": "\\bhello\\b", "color": "#00FF00" }
+            ]
+        })";
+    }
+
+    const auto rules = bgui::load_syntax_highlight_config(path.string());
+    std::filesystem::remove(path);
+
+    ASSERT_EQ(rules.size(), 1U);
+    EXPECT_TRUE(std::regex_search(std::string("hello"), rules.front().expression));
 }
 
 TEST(InputAreaTest, MissingHighlightConfigurationReportsAnError) {

@@ -155,6 +155,38 @@ TEST_F(LinearTest, CleanLayoutsSkipArrangeUntilInvalidated) {
 	EXPECT_EQ(child->arrange_count, 2);
 }
 
+TEST_F(LinearTest, HoveringButtonDoesNotRearrangeParentLayout) {
+	bgui::scoped_interface interface;
+	auto& io = bgui::get_context();
+	io.m_size = {400, 300};
+	io.m_input_map.clear();
+	io.m_mouse_position = {350, 250};
+
+	auto& root = bgui::get_layout().add<linear>(orientation::vertical);
+	root.style.layout.require_size(200, 200);
+	root.style.layout.require_mode(mode::pixel, mode::pixel);
+
+	auto& sibling = root.add<arrange_counting_element>(100, 40);
+	auto& button = root.add<bgui::button>("Hover", .3f, [] {});
+	button.style.layout.require_size(80, 30);
+	button.style.visual.background.hover = color{0.2f, 0.3f, 0.4f, 1.f};
+
+	bgui::on_update();
+	ASSERT_EQ(sibling.arrange_count, 1);
+	ASSERT_FALSE(root.is_layout_dirty());
+
+	io.m_mouse_position = {button.processed_x() + 5, button.processed_y() + 5};
+	bgui::on_update();
+	EXPECT_EQ(bgui::get_mouse_target(), &button);
+	EXPECT_FALSE(root.is_layout_dirty());
+	EXPECT_EQ(sibling.arrange_count, 1);
+
+	bgui::on_update();
+	EXPECT_EQ(button.computed_style.visual.background, (color{0.2f, 0.3f, 0.4f, 1.f}));
+	EXPECT_FALSE(root.is_layout_dirty());
+	EXPECT_EQ(sibling.arrange_count, 1);
+}
+
 TEST_F(LinearTest, VerticalLayoutFixedSizes) {
 	linear layout(orientation::vertical);
 	layout.style.layout.require_size(200, 400);

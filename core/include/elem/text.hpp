@@ -25,7 +25,7 @@ namespace bgui {
         bool m_cursor_visible = false;
         size_t m_selection_start = 0;
         size_t m_selection_end = 0;
-        bool m_wrap_enabled = true;
+        bool m_wrap_enabled = false;
         std::optional<float> m_wrap_width;
         bool m_delimiter_highlight_enabled = false;
         bool m_editor_guides_enabled = false;

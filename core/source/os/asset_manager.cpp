@@ -256,6 +256,7 @@ namespace bgui {
     ) {
         if (resolution == 0)
             throw std::invalid_argument("Font resolution must be greater than zero.");
+        value.resolution = resolution;
         auto [it, inserted] = m_fonts.emplace(make_font_key(name, resolution), std::move(value));
         return it->second;
     }

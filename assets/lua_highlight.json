@@ -58,11 +58,11 @@
       "color": "#DCDCAA"
     },
     {
-      "pattern": "(?<=\\.)[A-Za-z_][A-Za-z0-9_]*\\b",
+      "pattern": "\\.[A-Za-z_][A-Za-z0-9_]*\\b",
       "color": "#9CDCFE"
     },
     {
-      "pattern": "(?<=:)[A-Za-z_][A-Za-z0-9_]*\\b",
+      "pattern": "\\:[A-Za-z_][A-Za-z0-9_]*\\b",
       "color": "#DCDCAA"
     },
     {

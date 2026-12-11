@@ -175,6 +175,7 @@ void element::mark_render_dirty_subtree() {
 
 void element::mark_style_dirty() {
     m_style_dirty = true;
+    m_state_only_style_dirty = false;
     m_layout_dirty = true;
     mark_render_dirty();
     if (m_parent) {
@@ -258,6 +259,7 @@ vec2i bgui::element::is_drag() const {
 void element::compute_style() {
     auto& sm = style_manager::get_instance();
     const auto previous_style = computed_style;
+    const bool state_only_style_change = m_state_only_style_dirty;
     computed_style = {};
     // compute it's style
     sm.resolve(
@@ -301,19 +303,24 @@ void element::compute_style() {
     }
 
     clear_style_dirty();
-    if (layout_style_changed(previous_style.layout, computed_style.layout) ||
-        visual_style_changed(previous_style.visual, computed_style.visual)) {
+    const bool layout_changed =
+        layout_style_changed(previous_style.layout, computed_style.layout);
+    const bool visual_changed =
+        visual_style_changed(previous_style.visual, computed_style.visual);
+    if (layout_changed) {
         mark_layout_dirty();
-        if (auto* lay = as_layout(); lay &&
-            visual_style_changed(previous_style.visual, computed_style.visual)) {
-            // Layout dimensions are not inherited style inputs.
-            // A scale/theme invalidation already marked the whole subtree.
-            // Only propagate inheritance changes to children still clean.
-            for (auto& [layer, children] : lay->get_elements())
-                for (auto& child : children)
-                    if (child && child->is_enabled() && !child->is_style_dirty())
-                        child->mark_style_dirty();
-        }
+    } else if (visual_changed) {
+        mark_render_dirty();
+    }
+    if (auto* lay = as_layout(); lay && visual_changed &&
+        !state_only_style_change) {
+        // Layout dimensions are not inherited style inputs.
+        // A scale/theme invalidation already marked the whole subtree.
+        // Only propagate inheritance changes to children still clean.
+        for (auto& [layer, children] : lay->get_elements())
+            for (auto& child : children)
+                if (child && child->is_enabled() && !child->is_style_dirty())
+                    child->mark_style_dirty();
     }
 }
 void element::set_properties() {

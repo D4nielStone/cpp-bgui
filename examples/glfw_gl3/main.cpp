@@ -1,17 +1,50 @@
 #include <bgui.hpp>
 
+#include <exception>
 #include <iostream>
 #include <string>
 #include <vector>
 
-int main() {
+namespace {
+struct backend_lifetime {
+    bool glfw = false;
+    bool gl3 = false;
+    bool freetype = false;
+
+    ~backend_lifetime() noexcept {
+        const auto cleanup = [](const char* name, auto&& shutdown) {
+            try {
+                shutdown();
+            } catch (const std::exception& error) {
+                std::cerr << "Failed to shut down " << name << ": "
+                          << error.what() << '\n';
+            } catch (...) {
+                std::cerr << "Failed to shut down " << name
+                          << " due to an unknown error.\n";
+            }
+        };
+        if (freetype)
+            cleanup("FreeType", [] { bgui::shutdown_freetype(); });
+        if (gl3)
+            cleanup("OpenGL", [] { bgui::shutdown_gl3(); });
+        if (glfw)
+            cleanup("GLFW", [] { bgui::shutdown_glfw(); });
+    }
+};
+
+int run_example() {
+    backend_lifetime lifetime;
+    lifetime.glfw = true;
     GLFWwindow* window = bgui::set_up_glfw(
         1440,
         900,
         "cpp-bgui | OpenGL API showcase"
     );
     bgui::set_up_gl3();
+    lifetime.gl3 = true;
+    lifetime.freetype = true;
     bgui::set_up_freetype();
+    bgui::set_global_scale(0.75f);
 
     {
         bgui::scoped_interface interface_scope;
@@ -42,7 +75,7 @@ int main() {
             0.3f,
             true
         );
-        floating.set_position(770, 95);
+        floating.set_position(1000, 95);
 
         auto& status = gallery.add<bgui::text>(
             "Ready — drag the dock dividers or window tabs to rearrange the workspace.",
@@ -58,8 +91,7 @@ int main() {
             0.55f
         );
         gallery.add<bgui::text>(
-            "Buttons, fields, editable text, selectors, progress indicators, "
-            "images, and nested layouts.",
+            "Buttons, fields, selectors, progress bars, images, and layouts.",
             0.36f
         );
 
@@ -141,7 +173,7 @@ int main() {
         );
 
         auto& color_label = gallery.add<bgui::text>(
-            "Color picker (click or drag inside the palette):",
+            "Color picker — click or drag inside the palette:",
             0.33f
         );
         color_label.style.layout.require_mode(
@@ -266,6 +298,28 @@ int main() {
             }
         );
 
+        menu_bar.add_menu(
+            "Scale",
+            0.36f,
+            [&status](bgui::context_menu& menu) {
+                for (const float scale : {0.75f, 1.f, 1.25f, 1.5f, 2.f}) {
+                    const int percent = static_cast<int>(scale * 100.f);
+                    menu.add_item(
+                        std::to_string(percent) + "%",
+                        0.34f,
+                        [scale, &status]() {
+                            bgui::set_global_scale(scale);
+                            status.set_buffer(
+                                "Interface scale: " +
+                                std::to_string(static_cast<int>(scale * 100.f)) +
+                                "%"
+                            );
+                        }
+                    );
+                }
+            }
+        );
+
         menu_bar.add_menu("About", [&status]() {
             status.set_buffer(
                 "cpp-bgui OpenGL showcase — widgets, layouts, themes, and docking."
@@ -287,16 +341,26 @@ int main() {
         while (!bgui::should_close_glfw()) {
             glfwPollEvents();
             bgui::glfw_update(bgui::get_context());
-            bgui::on_update();
             bgui::load_font_queue();
+            bgui::on_update();
             bgui::gl3_clear();
             bgui::gl3_render(bgui::get_draw_data());
             bgui::swap_glfw();
         }
     }
 
-    bgui::shutdown_freetype();
-    bgui::shutdown_gl3();
-    bgui::shutdown_glfw();
+    lifetime.freetype = false;
     return 0;
+}
+}
+
+int main() {
+    try {
+        return run_example();
+    } catch (const std::exception& error) {
+        std::cerr << "OpenGL showcase failed: " << error.what() << '\n';
+    } catch (...) {
+        std::cerr << "OpenGL showcase failed due to an unknown error.\n";
+    }
+    return 1;
 }

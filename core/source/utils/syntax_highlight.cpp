@@ -1,12 +1,14 @@
 #include "utils/syntax_highlight.hpp"
 
 #include "os/asset_manager.hpp"
+#include "utils/logging.hpp"
 
 #include <charconv>
 #include <cctype>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -183,13 +185,14 @@ namespace {
                 return rules;
 
             do {
-                rules.push_back(parse_rule());
+                if (auto rule = parse_rule())
+                    rules.push_back(std::move(*rule));
             } while (consume(','));
             expect(']');
             return rules;
         }
 
-        bgui::syntax_highlight_rule parse_rule() {
+        std::optional<bgui::syntax_highlight_rule> parse_rule() {
             expect('{');
             std::string pattern;
             std::string color_value;
@@ -219,10 +222,16 @@ namespace {
             if (!has_pattern || !has_color)
                 fail("Every rule requires both 'pattern' and 'color'");
             try {
-                return {pattern, std::regex(pattern), parse_color(color_value)};
+                return bgui::syntax_highlight_rule{
+                    pattern,
+                    std::regex(pattern),
+                    parse_color(color_value)
+                };
             } catch (const std::regex_error& error) {
-                throw std::runtime_error(
-                    "[SyntaxHighlight] Invalid regex '" + pattern + "': " + error.what());
+                bgui::detail::log_err()
+                    << "[SyntaxHighlight] Skipping invalid regex '" << pattern
+                    << "': " << error.what() << '\n';
+                return std::nullopt;
             }
         }
     };

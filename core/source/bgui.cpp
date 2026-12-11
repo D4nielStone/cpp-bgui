@@ -34,7 +34,7 @@ static std::queue<std::function<void()>> s_functions;
 static bgui::element* s_keyboard_focused = nullptr;
 static bgui::element* s_mouse_target = nullptr;
 static bgui::element* s_mouse_captured = nullptr;
-static float s_global_scale = 0.5f;
+static float s_global_scale = 1.0f;
 static bgui::element* s_tooltip_target = nullptr;
 static std::chrono::steady_clock::time_point s_tooltip_since;
 namespace {

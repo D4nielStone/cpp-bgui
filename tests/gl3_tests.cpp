@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <vector>
 #include "os/asset_manager.hpp"
 
@@ -94,9 +95,9 @@ TEST_F(GL3Test, ImageRoundsCornersAndPreservesTextureAndBorder) {
 }
 }
 
-TEST(GL3SetupTest, ReturnsWithoutACurrentContext) {
+TEST(GL3SetupTest, RejectsSetupWithoutACurrentContext) {
     ASSERT_EQ(glfwGetCurrentContext(), nullptr);
-    EXPECT_NO_THROW(bgui::set_up_gl3());
+    EXPECT_THROW(bgui::set_up_gl3(), std::runtime_error);
 }
 
 namespace {

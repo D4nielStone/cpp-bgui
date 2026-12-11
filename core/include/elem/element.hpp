@@ -30,6 +30,7 @@ namespace bgui {
         std::string m_tooltip_description;
         std::chrono::milliseconds m_tooltip_delay{650};
         bool m_style_dirty  = true;
+        bool m_state_only_style_dirty = false;
         bool m_layout_dirty = true;
         bool m_render_dirty = true;
         bool m_render_cache_valid = false;
@@ -97,11 +98,17 @@ namespace bgui {
             if (m_state == s)
                 return;
             m_state = s;
-            mark_style_dirty();
+            if (!m_style_dirty)
+                m_state_only_style_dirty = true;
+            m_style_dirty = true;
+            mark_render_dirty();
         }
 
         bool is_style_dirty() const { return m_style_dirty; }
-        void clear_style_dirty()    { m_style_dirty = false; }
+        void clear_style_dirty() {
+            m_style_dirty = false;
+            m_state_only_style_dirty = false;
+        }
         /**
          * @brief Default constructor.
          */

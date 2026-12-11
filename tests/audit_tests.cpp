@@ -3,7 +3,9 @@
 #include <fstream>
 #include <chrono>
 #include <thread>
+#include <utility>
 #include "bgui.hpp"
+#include "os/asset_manager.hpp"
 
 std::u32string utf8_to_utf32(const std::string&, std::vector<size_t>*);
 
@@ -21,6 +23,16 @@ public:
         data->m_draw_list.add_triangle({0, 0}, {100, 0}, {0, 100});
     }
 };
+}
+
+TEST(AuditTest, StoredFontsKeepTheirConfiguredResolution) {
+    bgui::font value;
+    auto& stored = bgui::asset_manager::get_instance().store_font(
+        "audit-resolution-test",
+        96,
+        std::move(value)
+    );
+    EXPECT_EQ(stored.resolution, 96u);
 }
 
 #ifdef BGUI_USE_FREETYPE

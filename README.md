@@ -3,8 +3,7 @@ Bubble GUI
 
 <p align="center"><b><em><q>I moved mountains to align a button.</q></em></b></p>
 
-![preview](preview.gif)
-![showcase](image.png)
+![preview](preview.png)
 
 ---
 
@@ -121,6 +120,73 @@ int main() {
     bgui::shutdown_glfw();
     return 0;
 }
+```
+
+#### GLFW and Vulkan
+
+Build BGUI with both GLFW and Vulkan enabled:
+
+```cmake
+option(BGUI_USE_OPENGL "Enable OpenGL backend" OFF)
+option(BGUI_USE_VULKAN "Enable Vulkan backend" ON)
+option(BGUI_USE_GLFW "Enable GLFW backend" ON)
+```
+
+The Vulkan preset creates the GLFW window without an OpenGL context and initializes
+the Vulkan swapchain through `set_up_vulkan(window)`. The loop updates BGUI,
+queues fonts, and submits the generated draw data every frame:
+
+```cpp
+#include <bgui.hpp>
+#include <GLFW/glfw3.h>
+
+int main() {
+    GLFWwindow* window = bgui::set_up_glfw(
+        1280,
+        720,
+        "cpp-bgui | GLFW + Vulkan"
+    );
+    bgui::set_up_vulkan(window);
+    bgui::set_up_freetype();
+
+    {
+        bgui::scoped_interface interface_scope;
+        auto& root = bgui::set_layout<bgui::linear>(
+            bgui::orientation::vertical
+        );
+        root.add<bgui::text>("GLFW + Vulkan", 0.55f);
+
+        while (!bgui::should_close_glfw()) {
+            glfwPollEvents();
+            bgui::glfw_update(bgui::get_context());
+            bgui::load_font_queue();
+            bgui::on_update();
+            bgui::vulkan_render(bgui::get_draw_data());
+            bgui::swap_glfw();
+        }
+    }
+
+    bgui::shutdown_freetype();
+    bgui::shutdown_vulkan();
+    bgui::shutdown_glfw();
+    return 0;
+}
+```
+
+### Text wrapping
+
+`bgui::text` does not wrap lines by default. This keeps labels and status text
+stable when a layout resizes and lets static text reuse cached rendering data.
+Enable wrapping explicitly for content whose line layout should follow the
+available width:
+
+```cpp
+auto& status = panel.add<bgui::text>("Ready", 0.36f);
+status.set_wrap(false); // Default: no wrapping.
+
+auto& editor = panel.add<bgui::text>("Dynamic content", 0.36f);
+editor.set_wrap(true);
+editor.style.layout.require_width(bgui::mode::match_parent);
 ```
 
 #### Logging
