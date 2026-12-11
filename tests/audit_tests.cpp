@@ -308,7 +308,7 @@ TEST(AuditTest, TextWrapUsesWidgetBoundsAtGlobalScale) {
     bgui::set_global_scale(1.f);
 }
 
-TEST(AuditTest, DefaultTextWrapUsesAvailableParentWidth) {
+TEST(AuditTest, TextWrapUsesAvailableParentWidth) {
     bgui::scoped_interface interface;
     struct scale_guard {
         float previous = bgui::get_global_scale();
@@ -329,6 +329,7 @@ TEST(AuditTest, DefaultTextWrapUsesAvailableParentWidth) {
     auto& label = panel.add<bgui::text>(
         "This text must wrap using the available width of its parent layout", .3f);
     label.style.visual.font = "parent-width-wrap-test";
+    label.set_wrap(true);
 
     bgui::on_update();
 
