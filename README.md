@@ -178,6 +178,8 @@ as the OpenGL example: buttons, checkboxes, a combo box, progress controls, colo
 picker, text field, Lua editor with syntax highlighting, vector field, collapsible
 details, modal, floating window, and layout/theme/scale menus.
 
+![GLFW + Vulkan showcase](preview-vulkan.png)
+
 ### Text wrapping
 
 `bgui::text` does not wrap lines by default. This keeps labels and status text
